@@ -5,6 +5,8 @@ emulate TradingView's execution engine. The source assertions cover connections
 that cannot be established by testing a scalar helper in isolation.
 """
 
+import math
+import re
 from types import SimpleNamespace
 import unittest
 
@@ -180,3 +182,49 @@ class EventWiringTests(unittest.TestCase):
     def test_alert_score_format_prints_no_literal_digit(self):
         self.assertNotIn("#.1}", self.pine.source)
         self.assertEqual(self.pine.source.count("Score:{0,number,#.#}"), 2)
+
+    def test_v79_state_plots_append_after_buy_scores_without_moving_existing_plots(self):
+        source = self.pine.source
+        kinds = ("plot", "plotshape", "plotchar", "plotarrow", "plotbar", "plotcandle", "bgcolor", "barcolor", "fill", "hline")
+        calls = [line.strip() for line in source.splitlines() if re.match(rf"\s*({'|'.join(kinds)})\(", line)]
+        titles = [re.search(r'title="([^"]+)"', call)[1] for call in calls]
+        new_titles = [f"{market} {name}" for name in ("Risk Score 风险分", "Buy Cooldown Left 买入冷却剩余", "Buy Factors 买入同向因子")
+                      for market in ("SPY", "QQQ", "IWM")]
+        # External readers address plots by position: v7.8 outputs keep plot_0..plot_27, v7.9 adds plot_28..plot_36.
+        self.assertEqual(len(calls), 37)
+        self.assertLessEqual(len(calls), 64)
+        self.assertEqual(titles[25:28], [f"{m} Buy Score 买入分" for m in ("SPY", "QQQ", "IWM")])
+        self.assertEqual(titles[28:], new_titles)
+        for call in calls[25:]:
+            self.assertTrue(call.startswith("plot("))
+            self.assertIn("display=display.data_window, editable=false)", call)
+        for market in ("spy", "qqq", "iwm"):
+            self.assertEqual(source.count(f"plot({market}DataReady ? {market}SellScore : na, title="), 1)
+            self.assertEqual(source.count(f"plot({market}BuyCooldownLeft, title="), 1)
+            self.assertEqual(source.count(f"plot({market}DataReady ? {market}PosFactor : na, title="), 1)
+
+    def test_risk_score_and_buy_factor_plots_are_na_until_market_data_is_ready(self):
+        for market in ("spy", "qqq", "iwm"):
+            for ready in (False, True):
+                env = {f"{market}DataReady": ready, f"{market}SellScore": -5.0, f"{market}PosFactor": 3}
+                risk = self.pine.evaluate(f"{market}DataReady ? {market}SellScore : na", env)
+                factors = self.pine.evaluate(f"{market}DataReady ? {market}PosFactor : na", env)
+                if ready:
+                    self.assertEqual((risk, factors), (-5.0, 3))
+                else:
+                    self.assertTrue(math.isnan(risk) and math.isnan(factors))
+
+    def test_buy_cooldown_left_is_zero_exactly_when_the_buy_cooldown_gate_opens(self):
+        source = self.pine.source
+        for market in ("spy", "qqq", "iwm"):
+            # Read before this bar commits LastBot, the same value the gate used.
+            self.assertLess(source.index(f"{market}BuyCooldownLeft ="), source.index(f"    {market}LastBot := bar_index"))
+            self.assertGreater(source.index(f"{market}BuyCooldownLeft ="), source.index(f"{market}BotTrig = f_applyCooldown("))
+            for cool in (0, 3, 6, 10, 15):
+                for last in (NA, 85, 94, 95, 99, 100):
+                    env = {"bar_index": 100, f"{market}CooldownBars": cool, f"{market}LastBot": last}
+                    left = self.pine.assignment(f"{market}BuyCooldownLeft", env)
+                    gate_open = self.pine.call("f_applyCooldown", True, cool, last, env={"bar_index": 100})
+                    self.assertEqual(left == 0, gate_open, (market, cool, last))
+                    expected = 0 if cool == 0 or math.isnan(last) else max(0, cool - (100 - last))
+                    self.assertEqual(left, expected)

@@ -1,4 +1,4 @@
-# RSI+ Breadth Multi-Factor Indicator v7.8
+# RSI+ Breadth Multi-Factor Indicator v7.9
 
 [![TradingView](https://img.shields.io/badge/TradingView-Indicator-blue?logo=tradingview)](https://www.tradingview.com/scripts/)
 [![Pine Script](https://img.shields.io/badge/Pine%20Script-v6-brightgreen)](https://www.tradingview.com/pine-script-reference/v6/)
@@ -25,6 +25,14 @@ The current `RSI+` script implements these modules:
 - **Resonance engine**: detects multi-market agreement across SPY / QQQ / IWM.
 - **Dashboard**: compact `Full` and `Mobile` modes.
 - **Smart alerts V2**: level-based alerts keyed to the latest bar's first visible K-line signal, with bar-level dedup and cross-bar upgrade logic.
+
+### v7.9 Data Window Risk Scores, Buy Cooldown and Buy Factors
+
+- Nine more Data Window outputs, appended after the v7.8 buy scores in this order: `SPY / QQQ / IWM Risk Score`, `SPY / QQQ / IWM Buy Cooldown Left`, `SPY / QQQ / IWM Buy Factors`.
+- `Risk Score` is that market's raw sell score (no drawdown bonus), the same value compared against the `CAUTION` / `ELEVATED` / `REDUCE` thresholds. More negative means more risk; `-4` and `-6` are the default thresholds. It is `na` while that market's inputs are not ready.
+- `Buy Cooldown Left` is how many more bars the buy cooldown gate waits on the current bar; `0` means the gate is open. It reads the same last accepted buy bar and per-market cooldown length that the gate uses. A `PANIC LOW` strong upgrade (a `BUY ZONE` followed by a strong buy) can still fire during cooldown; this value does not show that exception.
+- `Buy Factors` is the number of buy-side factors behind the `A / B / C` quality grade (`0–4` daily, `0–3` intraday). It is `na` while that market's inputs are not ready.
+- They are not drawn on the chart and do not change the price scale. Calculations, thresholds, cooldowns, alert trigger logic, inputs and the existing plot order are unchanged; the v7.8 buy scores keep their positions. Existing TradingView alerts keep their old script snapshot until you update them.
 
 ### v7.8 Data Window Scores and Alert Score Format
 

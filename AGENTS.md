@@ -8,7 +8,7 @@
 |------|-------|
 | **Language** | Pine Script v6 |
 | **Main file** | `RSI+` |
-| **Current version** | `v7.8` |
+| **Current version** | `v7.9` |
 | **Primary markets** | `SPY`, `QQQ`, `IWM` |
 | **Use case** | US index market timing |
 
@@ -66,6 +66,13 @@ v7.8 keeps both and adds two rules:
 
 - Per-market buy scores are exposed through three Data Window-only plots (`SPY Buy Score`, `QQQ Buy Score`, `IWM Buy Score`, `display=display.data_window`). They output `spyBuyScore` / `qqqBuyScore` / `iwmBuyScore` (drawdown bonus included; no resonance bonus, no AGG averaging) and must be `na` while that market's `DataReady` is false. External readers such as the TradingView MCP `run_pine_indicator` tool address plots by position and title: append new plots after all existing ones, never insert before or reorder them, and do not rename these three.
 - Format alert scores with `#.#`. In `str.format` number patterns use only `0` and `#` as digit placeholders: `#.1` printed a literal `.1` after the number (a score of 6 read `Score:6.1`).
+
+v7.9 keeps all of the above and appends nine more Data Window-only plots after the buy scores, in this order (plot positions 28–36):
+
+- `SPY / QQQ / IWM Risk Score 风险分`: `spySellScore` / `qqqSellScore` / `iwmSellScore` (raw, no drawdown bonus; the value compared against the sell thresholds), `na` while `DataReady` is false.
+- `SPY / QQQ / IWM Buy Cooldown Left 买入冷却剩余`: `spyBuyCooldownLeft` etc., computed right after the `*BotTrig` gates from the same `*CooldownBars` and `*LastBot` the gate reads, before `*LastBot` is updated on the current bar. `0` exactly when `f_applyCooldown` lets a buy through. It does not model the strong-upgrade bypass and is not gated by `DataReady`.
+- `SPY / QQQ / IWM Buy Factors 买入同向因子`: `spyPosFactor` etc., `na` while `DataReady` is false.
+- Any new readable state must be appended after these; never insert before or rename existing plots.
 
 - Each market owns its adaptive RSI bands, chart-bar lookback and ordinary/divergence cooldowns. Do not reintroduce host-chart `driverRSI` coupling.
 - Long volatility uses 126/252/504 **confirmed daily RSI samples**, not a capped intraday-bar approximation. `f_dailyMarketStats()` returns the previous confirmed 252-day closing high, daily RSI standard deviation and available sample count in one request.

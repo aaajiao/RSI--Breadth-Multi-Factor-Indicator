@@ -1,4 +1,4 @@
-# RSI+ Breadth Multi-Factor Indicator v7.8 中文文档
+# RSI+ Breadth Multi-Factor Indicator v7.9 中文文档
 
 [English README](../README.md) | 中文
 
@@ -21,6 +21,14 @@ RSI+ 是一个面向美股指数市场的 Pine Script v6 择时指标。当前�
 - **多市场共振**：检测 SPY / QQQ / IWM 是否同步
 - **面板系统**：`Full` 与 `Mobile` 两种模式
 - **Smart Alerts V2**：按等级触发，单根 K 线去重，跨 K 线允许严格升级
+
+## v7.9 数据窗口风险分、买入冷却与买入因子数
+
+- 在 v7.8 三个买入分之后再追加九个数据窗口输出，顺序为：`SPY / QQQ / IWM Risk Score`、`SPY / QQQ / IWM Buy Cooldown Left`、`SPY / QQQ / IWM Buy Factors`。
+- `Risk Score`（风险分）是该市场的原始卖出分（不含回撤加分），也就是和 `CAUTION` / `ELEVATED` / `REDUCE` 阈值比较的那个值。越负风险越高，默认阈值为 `-4` 和 `-6`；该市场数据未就绪时为 `na`。
+- `Buy Cooldown Left`（买入冷却剩余）是买入冷却门在当前这根 K 线上还要等的 K 线数，`0` 表示放行。它读取的是冷却门实际使用的「上次已接受买入信号的 K 线」和该市场的冷却长度。`BUY ZONE` 之后升到强买入的 `PANIC LOW` 升级在冷却期内仍可触发，这个值不反映该例外。
+- `Buy Factors`（买入同向因子）是 `A / B / C` 质量分级所用的买入方向因子个数（日线 `0–4`，日内 `0–3`）；该市场数据未就绪时为 `na`。
+- 它们不在图上绘制，不影响价格坐标。计算、阈值、冷却、提醒触发逻辑、输入和已有 plot 的顺序都不变，v7.8 的三个买入分位置不变。已创建的 TradingView 提醒在更新之前仍使用旧的脚本快照。
 
 ## v7.8 数据窗口分数与提醒分数格式
 
